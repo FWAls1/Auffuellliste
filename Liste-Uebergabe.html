@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark light">
+<meta name="referrer" content="no-referrer">
+<title>Übergebene Auffüllliste</title>
+<!-- Gegenstück zu „Liste übergeben“ in der Auffüllliste RTW.
+     Die Liste steckt hinter dem # in der Adresse. Dieser Teil wird nicht an den Server geschickt. -->
+<style>
+:root { --bg: #f4f7fb; --surface: #fff; --text: #172536; --muted: #617286; --line: #dce4ed; --accent: #2563a6; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #101a27; --surface: #192638; --text: #edf4fc; --muted: #a6b6c9; --line: #31445d; --accent: #79b8f2; }
+}
+* { box-sizing: border-box; }
+body { margin: 0 auto; max-width: 760px; padding: 18px 16px calc(30px + env(safe-area-inset-bottom, 0px)); background: var(--bg); color: var(--text); font: 16px/1.45 -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+h1 { margin: 4px 0 2px; font-size: 24px; line-height: 1.2; }
+#info { margin: 0 0 6px; color: var(--muted); font-size: 14px; }
+#kopf { position: sticky; top: 0; padding: 8px 0; background: var(--bg); }
+#stat { display: block; font-weight: 700; }
+.balken { height: 6px; margin-top: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.balken i { display: block; height: 100%; width: 0; background: #3fbf7f; transition: width 0.25s; }
+h3 { margin: 18px 0 7px; font-size: 14px; color: var(--accent); }
+label { display: flex; align-items: center; gap: 12px; min-height: 52px; margin: 0 0 8px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); }
+input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: #23945a; }
+input:checked + span { text-decoration: line-through; color: var(--muted); }
+</style>
+</head>
+<body>
+<h1>Übergebene Auffüllliste</h1>
+<p id="info"></p>
+<div id="kopf" hidden><span id="stat" role="status"></span><div class="balken"><i id="prog"></i></div></div>
+<main id="liste"></main>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const make = (tag, text, parent) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    parent.appendChild(node);
+    return node;
+  };
+
+  // „z…“ = gepackt, „p…“ = ungepackt; beides als Base64 für Adressen
+  async function decode(code) {
+    const bytes = Uint8Array.from(atob(code.slice(1).replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+    let stream = new Blob([bytes]).stream();
+    if (code[0] === 'z') stream = stream.pipeThrough(new DecompressionStream('deflate-raw'));
+    return JSON.parse(await new Response(stream).text());
+  }
+
+  async function show() {
+    const code = location.hash.slice(1);
+    const list = $('liste');
+    list.textContent = '';
+    $('kopf').hidden = true;
+    if (!code) {
+      $('info').textContent = 'Scanne den QR-Code aus der Auffüllliste, um eine Liste zu sehen.';
+      return;
+    }
+    let data;
+    try {
+      data = await decode(code);
+      if (!Array.isArray(data.g)) throw new Error();
+    } catch (e) {
+      $('info').textContent = 'Die Liste konnte nicht gelesen werden. Bitte den QR-Code noch einmal scannen und den Browser aktuell halten.';
+      return;
+    }
+    const at = new Date(data.at);
+    $('info').textContent = 'Stand: ' + at.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' }) +
+      ', ' + at.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + ' Uhr';
+
+    // Haken bleiben beim Neuladen erhalten (je Übergabe getrennt)
+    const store = 'rtwUebergabe_' + data.at;
+    let done = data.g.flatMap((g) => g[1]).map((item) => !!item[1]);
+    try {
+      const saved = JSON.parse(localStorage.getItem(store));
+      if (Array.isArray(saved) && saved.length === done.length) done = saved;
+    } catch (e) {}
+
+    const progress = () => {
+      const count = done.filter(Boolean).length;
+      $('stat').textContent = count + ' von ' + done.length + ' aufgefüllt';
+      $('prog').style.width = (done.length ? (count / done.length) * 100 : 0) + '%';
+    };
+    let n = 0;
+    data.g.forEach(([title, items]) => {
+      make('h3', title, list);
+      items.forEach(([text]) => {
+        const i = n++;
+        const label = make('label', '', list);
+        const box = make('input', '', label);
+        box.type = 'checkbox';
+        box.checked = done[i];
+        make('span', text, label);
+        box.onchange = () => {
+          done[i] = box.checked;
+          try {
+            localStorage.setItem(store, JSON.stringify(done));
+          } catch (e) {}
+          progress();
+        };
+      });
+    });
+    $('kopf').hidden = false;
+    progress();
+  }
+  addEventListener('hashchange', show);
+  show();
+})();
+</script>
+</body>
+</html>
