@@ -23,7 +23,7 @@ h1 { margin: 4px 0 2px; font-size: 24px; line-height: 1.2; }
 .balken i { display: block; height: 100%; width: 0; background: #3fbf7f; transition: width 0.25s; }
 h3 { margin: 18px 4px 7px; font-size: 14px; color: #d97706; }
 .stand { margin: 24px 0 0; text-align: center; color: var(--muted); font-size: 12px; }
-/* Schränke stehen immer offen, nur „Zum Dienstende“ wird aufgeklappt. */
+/* Schränke stehen immer offen, nur „Optional“ wird aufgeklappt. */
 .block { margin-top: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
 .kopf, summary { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 10px 14px; font-weight: 700; }
 .kn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -48,7 +48,7 @@ input:checked + span { text-decoration: line-through; color: var(--muted); }
 <p id="info"></p>
 <div id="kopf" hidden><span id="stat" role="status"></span><div class="balken"><i id="prog"></i></div></div>
 <main id="liste"></main>
-<p class="stand">Übergabe-Seite, Version 5</p>
+<p class="stand">Übergabe-Seite, Version 6</p>
 <script>
 (() => {
   'use strict';
@@ -91,8 +91,8 @@ input:checked + span { text-decoration: line-through; color: var(--muted); }
     try {
       data = await decode(code);
       if (!Array.isArray(data.g)) throw new Error();
-      // „Zum Dienstende“ und „Überladen“ kommen als Gruppen mit, werden aber gesondert gezeigt.
-      const later = data.g.find((g) => g[0] === 'Zum Dienstende');
+      // „Optional“ und „Überladen“ kommen als Gruppen mit, werden aber gesondert gezeigt.
+      const later = data.g.find((g) => g[0] === 'Optional');
       if (later) {
         data.w = later[1];
         data.g = data.g.filter((g) => g !== later);
@@ -178,10 +178,10 @@ input:checked + span { text-decoration: line-through; color: var(--muted); }
     });
   }
 
-  // „Zum Dienstende“: ohne Material blass und gesperrt; zählt noch nicht zum Fortschritt
+  // „Optional“: ohne Material blass und gesperrt; zählt noch nicht zum Fortschritt
   function showLater(data, store) {
     const empty = !Array.isArray(data.w) || !data.w.length;
-    const [block] = card(empty ? 'div' : 'details', 'Zum Dienstende');
+    const [block] = card(empty ? 'div' : 'details', 'Optional');
     block.classList.add('spaeter');
     if (empty) {
       block.classList.add('leer');
