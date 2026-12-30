@@ -23,20 +23,21 @@ h1 { margin: 4px 0 2px; font-size: 24px; line-height: 1.2; }
 .balken i { display: block; height: 100%; width: 0; background: #3fbf7f; transition: width 0.25s; }
 h3 { margin: 18px 4px 7px; font-size: 14px; color: #d97706; }
 .stand { margin: 24px 0 0; text-align: center; color: var(--muted); font-size: 12px; }
-/* Jeder Schrank ist wie im Auswahlmenü ein Block zum Aufklappen. */
-.block { border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
-details { margin-top: 10px; }
-details.spaeter { margin-top: 24px; }
-summary { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 10px 14px; font-weight: 700; cursor: pointer; list-style: none; }
+/* Schränke stehen immer offen, nur „Zum Dienstende“ wird aufgeklappt. */
+.block { margin-top: 10px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow: hidden; }
+.kopf, summary { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 10px 14px; font-weight: 700; }
+.kn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.kopf small { font-size: 13px; color: var(--muted); }
+.kopf small.voll { color: #23945a; }
+.spaeter { margin-top: 24px; color: var(--text); }
+.spaeter > summary, .spaeter > .kopf { color: #d97706; }
+summary { cursor: pointer; list-style: none; }
 summary::-webkit-details-marker { display: none; }
-summary .kn { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-summary small { font-size: 13px; color: var(--muted); }
-summary small.voll { color: #23945a; font-weight: 700; }
-summary::after { content: '+'; width: 14px; text-align: center; font-size: 22px; font-weight: 400; color: var(--accent); }
-details[open] summary::after { content: '−'; }
-details.spaeter summary { color: #d97706; }
+summary::after, .spaeter > .kopf::after { content: '+'; width: 14px; text-align: center; font-size: 22px; font-weight: 400; color: var(--accent); }
+details[open] > summary::after { content: '−'; }
+.leer { opacity: 0.4; }
 label { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 10px 14px; }
-label + label, summary + label { border-top: 1px solid var(--line); }
+label + label, .kopf + label, summary + label { border-top: 1px solid var(--line); }
 label span { min-width: 0; overflow-wrap: anywhere; }
 input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: #23945a; }
 input:checked + span { text-decoration: line-through; color: var(--muted); }
@@ -47,7 +48,7 @@ input:checked + span { text-decoration: line-through; color: var(--muted); }
 <p id="info"></p>
 <div id="kopf" hidden><span id="stat" role="status"></span><div class="balken"><i id="prog"></i></div></div>
 <main id="liste"></main>
-<p class="stand">Übergabe-Seite, Version 4</p>
+<p class="stand">Übergabe-Seite, Version 5</p>
 <script>
 (() => {
   'use strict';
@@ -59,13 +60,14 @@ input:checked + span { text-decoration: line-through; color: var(--muted); }
     return node;
   };
 
-  // Aufklappbarer Block mit Kopfzeile
-  function fold(title, count) {
-    const block = make('details', '', $('liste'));
+  // Block mit Kopfzeile
+  function card(tag, title) {
+    const block = make(tag, '', $('liste'));
     block.className = 'block';
-    const head = make('summary', '', block);
+    const head = make(tag === 'details' ? 'summary' : 'div', '', block);
+    if (tag !== 'details') head.className = 'kopf';
     make('span', title, head).className = 'kn';
-    return [block, make('small', count, head)];
+    return [block, head];
   }
 
   // „z…“ = gepackt, „p…“ = ungepackt; beides als Base64 für Adressen
@@ -129,7 +131,8 @@ input:checked + span { text-decoration: line-through; color: var(--muted); }
     };
     let n = 0;
     data.g.forEach(([title, items]) => {
-      const [block, counter] = fold(title, '');
+      const [block, head] = card('div', title);
+      const counter = make('small', '', head);
       counters.push([counter, n, n + items.length]);
       items.forEach(([text]) => {
         const i = n++;
@@ -175,12 +178,15 @@ input:checked + span { text-decoration: line-through; color: var(--muted); }
     });
   }
 
-  // „Zum Dienstende“: eigener Block, zählt noch nicht zum Fortschritt
+  // „Zum Dienstende“: ohne Material blass und gesperrt; zählt noch nicht zum Fortschritt
   function showLater(data, store) {
-    if (!Array.isArray(data.w) || !data.w.length) return;
-    const [block] = fold('Zum Dienstende', String(data.w.length));
+    const empty = !Array.isArray(data.w) || !data.w.length;
+    const [block] = card(empty ? 'div' : 'details', 'Zum Dienstende');
     block.classList.add('spaeter');
-    showExtra(data.w, store, block);
+    if (empty) {
+      block.classList.add('leer');
+      block.setAttribute('aria-disabled', 'true');
+    } else showExtra(data.w, store, block);
   }
 
   // „Überladen“: zu viel auf dem RTW
